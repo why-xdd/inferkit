@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install
+        run: pip install -e ".[dev,server]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Test
+        run: pytest -q
+
+      # A quick benchmark on CI is a smoke test with teeth: if batching regresses
+      # to size 1 again, this is where it shows up rather than in production.
+      - name: Benchmark smoke test
+        if: matrix.python-version == '3.12'
+        run: python benchmarks/bench.py --requests 300 --concurrency 32
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t inferkit:ci .
+      - name: Boot and probe
+        run: |
+          docker run -d --name ik -p 8000:8000 inferkit:ci
+          for i in $(seq 1 30); do
+            curl -sf localhost:8000/readyz && break || sleep 1
+          done
+          curl -sf localhost:8000/v1/predict \
+            -H 'content-type: application/json' \
+            -d '{"inputs":["hello"]}' | tee /dev/stderr | grep -q predictions
+          curl -sf localhost:8000/metrics | grep -q inferkit_requests_total
+          docker rm -f ik

@@ -1,0 +1,39 @@
+groups:
+  - name: inferkit
+    rules:
+      - alert: BatchingNotHappening
+        # The mean batch size is the honest measure of whether the latency the
+        # batcher adds is buying anything. Near 1 means it is not.
+        expr: |
+          rate(inferkit_batch_size_sum[5m]) / rate(inferkit_batch_size_count[5m]) < 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Batches are closing at ~1 input — widen the window or drop it"
+
+      - alert: CanaryRolledBack
+        expr: increase(inferkit_variant_trips_total[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Variant {{ $labels.variant }} exceeded its error budget and was demoted"
+
+      - alert: QueueBackingUp
+        expr: inferkit_queue_depth > 500
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Requests are queueing faster than the model drains them"
+
+      - alert: HighP99Latency
+        expr: |
+          histogram_quantile(
+            0.99, sum(rate(inferkit_request_latency_seconds_bucket[5m])) by (le, variant)
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p99 above 500 ms on variant {{ $labels.variant }}"
