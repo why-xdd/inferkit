@@ -60,7 +60,7 @@ Reproduce it yourself — a throughput claim you cannot re-run is decoration:
 python benchmarks/bench.py --requests 2000 --concurrency 64
 ```
 
-<img src="https://raw.githubusercontent.com/why-xdd/inferkit/main/docs/terminal.png" alt="benchmark output: 212 req/s without batching, 3470 with, 10076 with batching and cache" width="100%"/>
+<img src="https://raw.githubusercontent.com/why-xdd/inferkit/main/docs/terminal.png" alt="benchmark output: 214 req/s without batching, 3579 with, 10598 with batching and cache" width="100%"/>
 
 *A shorter run of the same script — the ratio is what matters, and it holds.*
 
@@ -167,6 +167,19 @@ router.set_weights({"v1": 95, "v2": 5})   # 5% onto the candidate
 curl -X PUT localhost:8000/v1/variants/weights -d '{"weights":{"v1":50,"v2":50}}'
 curl -X POST localhost:8000/v1/variants/v2/reset      # after the fix
 ```
+
+Watch it happen. [`examples/canary_rollback.py`](examples/canary_rollback.py)
+boots the real app with a candidate that raises on every call and drives traffic
+through the HTTP layer until the budget is gone:
+
+```bash
+python examples/canary_rollback.py
+```
+
+<img src="https://raw.githubusercontent.com/why-xdd/inferkit/main/docs/canary.png" alt="The candidate goes from 10% weight to zero and tripped after nine failed requests, and 200 later requests all land on the primary" width="100%"/>
+
+*Nine requests, and the candidate is at zero weight with `tripped: true`. Nobody
+was paged, nothing was restarted, and the primary never moved.*
 
 ### Metrics
 
