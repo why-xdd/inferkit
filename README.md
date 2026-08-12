@@ -60,6 +60,10 @@ Reproduce it yourself — a throughput claim you cannot re-run is decoration:
 python benchmarks/bench.py --requests 2000 --concurrency 64
 ```
 
+<img src="https://raw.githubusercontent.com/why-xdd/inferkit/main/docs/terminal.png" alt="benchmark output: 212 req/s without batching, 3470 with, 10076 with batching and cache" width="100%"/>
+
+*A shorter run of the same script — the ratio is what matters, and it holds.*
+
 ---
 
 ## Quickstart
